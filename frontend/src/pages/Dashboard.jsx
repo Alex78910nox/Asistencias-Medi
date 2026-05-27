@@ -259,6 +259,7 @@ export default function Dashboard() {
                   <th>CI</th>
                   <th>Fecha</th>
                   <th>Turno</th>
+                  <th>Asignatura</th>
                   <th>Hora Entrada</th>
                   <th>Ubicación Entrada</th>
                   <th>Firma Entrada</th>
@@ -272,7 +273,7 @@ export default function Dashboard() {
               <tbody>
                 {data?.asistencias?.length === 0 ? (
                   <tr>
-                    <td colSpan="12" className="text-center py-4 text-muted">
+                    <td colSpan="13" className="text-center py-4 text-muted">
                       <i className="bi bi-inbox fs-3 d-block mb-2"></i>
                       No hay registros para el rango seleccionado
                     </td>
@@ -289,6 +290,13 @@ export default function Dashboard() {
                             {a.horario_detalle.hora_entrada_esperada?.slice(0, 5)}-{a.horario_detalle.hora_salida_esperada?.slice(0, 5)}
                           </small>
                         ) : '—'}
+                      </td>
+                      <td>
+                        {a.horario_detalle?.asignatura ? (
+                          <small className="badge bg-warning bg-opacity-25 text-dark">
+                            {a.horario_detalle.asignatura}
+                          </small>
+                        ) : <span className="text-muted">—</span>}
                       </td>
                       <td>
                         {a.hora_entrada ? (

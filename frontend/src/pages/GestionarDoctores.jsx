@@ -10,19 +10,34 @@ export default function GestionarDoctores() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState(null);
 
-  // Formulario doctor
-  const [form, setForm] = useState({ nombres: '', apellidos: '', ci: '', especialidad: '', activo: true });
+  // Formulario unificado doctor + usuario
+  const [form, setForm] = useState({ 
+    nombres: '', 
+    apellidos: '', 
+    ci: '', 
+    especialidad: '', 
+    activo: true,
+    // Datos de acceso
+    username: '',
+    email: '',
+    password: '',
+    password_confirm: '',
+    user_id: null,
+  });
   const [editId, setEditId] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Horarios
   const [horarioDoctor, setHorarioDoctor] = useState(null);
   const [horarios, setHorarios] = useState([]);
-  const [horarioForm, setHorarioForm] = useState({ dia_semana: diaSemanaActual(), hora_entrada_esperada: '', hora_salida_esperada: '' });
+  const [horarioForm, setHorarioForm] = useState({ dia_semana: diaSemanaActual(), hora_entrada_esperada: '', hora_salida_esperada: '', asignatura: '' });
   const [editingHorario, setEditingHorario] = useState(null);
-  const [editingHorarioForm, setEditingHorarioForm] = useState({ dia_semana: '', hora_entrada_esperada: '', hora_salida_esperada: '' });
+  const [editingHorarioForm, setEditingHorarioForm] = useState({ dia_semana: '', hora_entrada_esperada: '', hora_salida_esperada: '', asignatura: '' });
 
-  useEffect(() => { fetchDoctores(); }, []);
+  useEffect(() => { 
+    fetchDoctores();
+  }, []);
 
   const fetchDoctores = async () => {
     try {
@@ -35,16 +50,110 @@ export default function GestionarDoctores() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      if (editId) {
-        await api.put(`/doctores/${editId}/editar/`, form);
-        setMsg({ type: 'success', text: 'Doctor actualizado correctamente.' });
-      } else {
-        await api.post('/doctores/crear/', form);
-        setMsg({ type: 'success', text: 'Doctor creado correctamente.' });
+      // Validar contraseñas
+      if (form.password && form.password !== form.password_confirm) {
+        setMsg({ type: 'danger', text: 'Las contraseñas no coinciden.' });
+        return;
       }
+
+      // Datos del doctor
+      const doctorData = {
+        nombres: form.nombres,
+        apellidos: form.apellidos,
+        ci: form.ci,
+        especialidad: form.especialidad,
+        activo: form.activo,
+      };
+
+      // CREAR NUEVO DOCTOR
+      if (!editId) {
+        let userId = null;
+
+        // Si ingresa datos de usuario, crear usuario primero
+        if (form.username && form.password) {
+          try {
+            const userRes = await api.post('/admins/crear/', {
+              username: form.username,
+              email: form.email,
+              password: form.password,
+              password2: form.password_confirm,
+            });
+            userId = userRes.data.id;
+          } catch (err) {
+            setMsg({ type: 'danger', text: err.response?.data?.error || 'Error al crear usuario.' });
+            return;
+          }
+        }
+
+        // Crear doctor
+        const doctorRes = await api.post('/doctores/crear/', doctorData);
+        
+        // Asignar usuario si se creó
+        if (userId && doctorRes.data?.id) {
+          await api.post(`/doctores/${doctorRes.data.id}/asignar-usuario/`, { user_id: userId });
+          setMsg({ type: 'success', text: '✅ Doctor y usuario creados.' });
+        } else {
+          setMsg({ type: 'success', text: '✅ Doctor creado.' });
+        }
+      } 
+      // EDITAR DOCTOR EXISTENTE
+      else {
+        // Actualizar doctor
+        await api.put(`/doctores/${editId}/editar/`, doctorData);
+
+        // Si tiene usuario y modificó datos de acceso
+        if (form.user_id && (form.username || form.password || form.email)) {
+          try {
+            const updateData = {};
+            if (form.username) updateData.username = form.username;
+            if (form.email) updateData.email = form.email;
+            if (form.password) {
+              updateData.password = form.password;
+              updateData.password2 = form.password_confirm;
+            }
+            
+            if (Object.keys(updateData).length > 0) {
+              await api.put(`/admins/${form.user_id}/editar/`, updateData);
+            }
+          } catch (err) {
+            setMsg({ type: 'danger', text: err.response?.data?.error || 'Error al actualizar usuario.' });
+            return;
+          }
+        }
+        // Si no tiene usuario pero ingresa datos, crear nuevo usuario
+        else if (!form.user_id && form.username && form.password) {
+          try {
+            const userRes = await api.post('/admins/crear/', {
+              username: form.username,
+              email: form.email,
+              password: form.password,
+              password2: form.password_confirm,
+            });
+            await api.post(`/doctores/${editId}/asignar-usuario/`, { user_id: userRes.data.id });
+          } catch (err) {
+            setMsg({ type: 'danger', text: err.response?.data?.error || 'Error al crear usuario.' });
+            return;
+          }
+        }
+
+        setMsg({ type: 'success', text: '✅ Doctor actualizado.' });
+      }
+
       setShowForm(false);
       setEditId(null);
-      setForm({ nombres: '', apellidos: '', ci: '', especialidad: '', activo: true });
+      setForm({ 
+        nombres: '', 
+        apellidos: '', 
+        ci: '', 
+        especialidad: '', 
+        activo: true,
+        username: '',
+        email: '',
+        password: '',
+        password_confirm: '',
+        user_id: null,
+      });
+      setShowPassword(false);
       fetchDoctores();
     } catch (err) {
       setMsg({ type: 'danger', text: err.response?.data?.error || 'Error al guardar.' });
@@ -52,7 +161,19 @@ export default function GestionarDoctores() {
   };
 
   const handleEdit = (d) => {
-    setForm({ nombres: d.nombres, apellidos: d.apellidos, ci: d.ci, especialidad: d.especialidad || '', activo: d.activo });
+    setForm({ 
+      nombres: d.nombres, 
+      apellidos: d.apellidos, 
+      ci: d.ci, 
+      especialidad: d.especialidad || '', 
+      activo: d.activo,
+      username: d.usuario || '',
+      email: d.email || '',
+      password: '',
+      password_confirm: '',
+      user_id: d.user_id || null,
+    });
+    setShowPassword(false);
     setEditId(d.id);
     setShowForm(true);
   };
@@ -79,7 +200,7 @@ export default function GestionarDoctores() {
   // Horarios
   const openHorarios = async (doctor) => {
     setHorarioDoctor(doctor);
-    setHorarioForm({ dia_semana: diaSemanaActual(), hora_entrada_esperada: '', hora_salida_esperada: '' });
+    setHorarioForm({ dia_semana: diaSemanaActual(), hora_entrada_esperada: '', hora_salida_esperada: '', asignatura: '' });
     try {
       const res = await api.get(`/doctores/${doctor.id}/horarios/`);
       setHorarios(res.data);
@@ -90,7 +211,7 @@ export default function GestionarDoctores() {
     e.preventDefault();
     try {
       await api.post(`/doctores/${horarioDoctor.id}/horarios/crear/`, horarioForm);
-      setHorarioForm({ dia_semana: diaSemanaActual(), hora_entrada_esperada: '', hora_salida_esperada: '' });
+      setHorarioForm({ dia_semana: diaSemanaActual(), hora_entrada_esperada: '', hora_salida_esperada: '', asignatura: '' });
       const res = await api.get(`/doctores/${horarioDoctor.id}/horarios/`);
       setHorarios(res.data);
       fetchDoctores();
@@ -116,6 +237,7 @@ export default function GestionarDoctores() {
       dia_semana: horario.dia_semana,
       hora_entrada_esperada: horario.hora_entrada_esperada,
       hora_salida_esperada: horario.hora_salida_esperada,
+      asignatura: horario.asignatura || '',
     });
   };
 
@@ -133,7 +255,7 @@ export default function GestionarDoctores() {
 
   const cancelEditingHorario = () => {
     setEditingHorario(null);
-    setEditingHorarioForm({ dia_semana: '', hora_entrada_esperada: '', hora_salida_esperada: '' });
+    setEditingHorarioForm({ dia_semana: '', hora_entrada_esperada: '', hora_salida_esperada: '', asignatura: '' });
   };
 
   if (loading) return <div className="d-flex justify-content-center py-5"><div className="spinner-border text-primary"></div></div>;
@@ -148,7 +270,23 @@ export default function GestionarDoctores() {
           <p className="text-muted mb-0">Agregar, editar, eliminar doctores y gestionar horarios</p>
         </div>
         <button className="btn text-white" style={{ background: '#1a1f71' }}
-          onClick={() => { setShowForm(true); setEditId(null); setForm({ nombres: '', apellidos: '', ci: '', especialidad: '', activo: true }); }}>
+          onClick={() => { 
+            setShowForm(true); 
+            setEditId(null); 
+            setForm({ 
+              nombres: '', 
+              apellidos: '', 
+              ci: '', 
+              especialidad: '', 
+              activo: true,
+              username: '',
+              email: '',
+              password: '',
+              password_confirm: '',
+              user_id: null,
+            });
+            setShowPassword(false);
+          }}>
           <i className="bi bi-person-plus me-1"></i>Nuevo Doctor
         </button>
       </div>
@@ -183,6 +321,24 @@ export default function GestionarDoctores() {
                   <small className="text-muted"><i className="bi bi-bookmark-star me-1"></i>{d.especialidad}</small>
                 </div>
               )}
+              {/* Usuario asignado */}
+              <div className="mb-2 p-2 bg-light rounded">
+                <small className="d-block fw-semibold mb-1"><i className="bi bi-lock me-1"></i>Datos de Acceso:</small>
+                {d.usuario ? (
+                  <div>
+                    <small className="text-success fw-bold d-block">
+                      <strong>Usuario:</strong> {d.usuario}
+                    </small>
+                    <small className="text-muted d-block">
+                      <strong>Email:</strong> {d.email || 'No asignado'}
+                    </small>
+                  </div>
+                ) : (
+                  <small className="text-danger fw-bold">
+                    ❌ Sin usuario asignado
+                  </small>
+                )}
+              </div>
               {/* Mostrar horarios resumidos */}
               {d.horarios?.length > 0 && (
                 <div className="mb-2">
@@ -190,7 +346,7 @@ export default function GestionarDoctores() {
                   <div className="d-flex flex-wrap gap-1 mt-1">
                     {d.horarios.map((h) => (
                       <span key={h.id} className="badge bg-light text-dark" style={{ fontSize: '0.7rem' }}>
-                        {DIAS[h.dia_semana]?.slice(0, 3)} {h.hora_entrada_esperada?.slice(0, 5)}-{h.hora_salida_esperada?.slice(0, 5)}
+                        {DIAS[h.dia_semana]?.slice(0, 3)} {h.hora_entrada_esperada?.slice(0, 5)}-{h.hora_salida_esperada?.slice(0, 5)} {h.asignatura ? `(${h.asignatura})` : ''}
                       </span>
                     ))}
                   </div>
@@ -233,6 +389,7 @@ export default function GestionarDoctores() {
               </div>
               <form onSubmit={handleSubmit}>
                 <div className="modal-body">
+                  <h6 className="mb-3 fw-bold" style={{ color: '#1a1f71' }}>📋 Información Personal</h6>
                   <div className="mb-3">
                     <label className="form-label fw-semibold">Nombres <span className="text-danger">*</span></label>
                     <input type="text" className="form-control" value={form.nombres} required
@@ -253,10 +410,60 @@ export default function GestionarDoctores() {
                     <input type="text" className="form-control" value={form.especialidad}
                       onChange={(e) => setForm({ ...form, especialidad: e.target.value })} placeholder="Ej: Cardiología" />
                   </div>
+
+                  <hr className="my-4" />
+
+                  <h6 className="mb-3 fw-bold" style={{ color: '#1a1f71' }}>Datos de Acceso (Login)</h6>
+                  
+                  <div className="mb-3">
+                    <label className="form-label fw-semibold">Usuario</label>
+                    <input type="text" className="form-control" value={form.username}
+                      placeholder={editId && !form.user_id ? "Crear nuevo usuario..." : "Ej: dr_juan"}
+                      onChange={(e) => setForm({ ...form, username: e.target.value })} />
+                    {editId && !form.user_id && <small className="text-muted d-block mt-1">Deja vacío si no deseas crear usuario</small>}
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label fw-semibold">Email</label>
+                    <input type="email" className="form-control" value={form.email}
+                      placeholder="correo@hospital.com"
+                      onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label fw-semibold">Contraseña {!editId && <span className="text-danger">*</span>}</label>
+                    <div className="input-group">
+                      <input type={showPassword ? "text" : "password"} className="form-control" value={form.password}
+                        placeholder={editId && form.user_id ? "Dejar vacío para no cambiar" : "Contraseña"}
+                        onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                      <button type="button" className="btn btn-outline-secondary" 
+                        onClick={() => setShowPassword(!showPassword)}>
+                        <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+                      </button>
+                    </div>
+                    {editId && form.user_id && <small className="text-muted d-block mt-1">Dejar vacío para mantener la contraseña actual</small>}
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label fw-semibold">Confirmar Contraseña {!editId && <span className="text-danger">*</span>}</label>
+                    <input type="password" className="form-control" value={form.password_confirm}
+                      placeholder={editId && form.user_id ? "Dejar vacío para no cambiar" : "Repite la contraseña"}
+                      onChange={(e) => setForm({ ...form, password_confirm: e.target.value })} />
+                  </div>
+
+                  {editId && !form.user_id && (
+                    <div className="alert alert-info small mb-3">
+                      <i className="bi bi-info-circle me-2"></i>
+                      Este doctor no tiene usuario. Ingresa datos arriba para crear uno.
+                    </div>
+                  )}
+
+                  <hr className="my-4" />
+
                   <div className="form-check form-switch">
-                    <input className="form-check-input" type="checkbox" checked={form.activo}
+                    <input className="form-check-input" type="checkbox" id="activo" checked={form.activo}
                       onChange={(e) => setForm({ ...form, activo: e.target.checked })} />
-                    <label className="form-check-label fw-semibold">Doctor activo</label>
+                    <label className="form-check-label fw-semibold" htmlFor="activo">Doctor activo</label>
                   </div>
                 </div>
                 <div className="modal-footer">
@@ -286,24 +493,30 @@ export default function GestionarDoctores() {
               <div className="modal-body">
                 {/* Agregar horario */}
                 <form onSubmit={addHorario} className="row g-2 mb-3 align-items-end">
-                  <div className="col-md-3">
+                  <div className="col-md-2">
                     <label className="form-label fw-semibold">Día</label>
                     <select className="form-select" value={horarioForm.dia_semana}
                       onChange={(e) => setHorarioForm({ ...horarioForm, dia_semana: parseInt(e.target.value) })}>
                       {DIAS.map((d, i) => <option key={i} value={i}>{d}</option>)}
                     </select>
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-md-2">
                     <label className="form-label fw-semibold">Entrada</label>
                     <input type="time" className="form-control" value={horarioForm.hora_entrada_esperada} required
                       onChange={(e) => setHorarioForm({ ...horarioForm, hora_entrada_esperada: e.target.value })} />
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-md-2">
                     <label className="form-label fw-semibold">Salida</label>
                     <input type="time" className="form-control" value={horarioForm.hora_salida_esperada} required
                       onChange={(e) => setHorarioForm({ ...horarioForm, hora_salida_esperada: e.target.value })} />
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-md-4">
+                    <label className="form-label fw-semibold">Asignatura/Materia</label>
+                    <input type="text" className="form-control" placeholder="Ej: Cardiología" 
+                      value={horarioForm.asignatura}
+                      onChange={(e) => setHorarioForm({ ...horarioForm, asignatura: e.target.value })} />
+                  </div>
+                  <div className="col-md-2">
                     <button type="submit" className="btn text-white w-100" style={{ background: '#16a34a' }}>
                       <i className="bi bi-plus-lg me-1"></i>Agregar
                     </button>
@@ -319,12 +532,13 @@ export default function GestionarDoctores() {
                       <th>Día</th>
                       <th>Entrada</th>
                       <th>Salida</th>
+                      <th>Asignatura</th>
                       <th></th>
                     </tr>
                   </thead>
                   <tbody>
                     {horarios.length === 0 ? (
-                      <tr><td colSpan="4" className="text-center text-muted">Sin horarios asignados</td></tr>
+                      <tr><td colSpan="5" className="text-center text-muted">Sin horarios asignados</td></tr>
                     ) : (
                       horarios.map((h) => (
                         <tr key={h.id}>
@@ -345,6 +559,11 @@ export default function GestionarDoctores() {
                                   onChange={(e) => setEditingHorarioForm({ ...editingHorarioForm, hora_salida_esperada: e.target.value })} />
                               </td>
                               <td>
+                                <input type="text" className="form-control form-control-sm" placeholder="Ej: Cardiología"
+                                  value={editingHorarioForm.asignatura}
+                                  onChange={(e) => setEditingHorarioForm({ ...editingHorarioForm, asignatura: e.target.value })} />
+                              </td>
+                              <td>
                                 <button className="btn btn-sm btn-outline-success me-1" onClick={() => saveEditHorario(h.id)}
                                   title="Guardar">
                                   <i className="bi bi-check-lg"></i>
@@ -360,6 +579,13 @@ export default function GestionarDoctores() {
                               <td><span className="badge bg-primary">{DIAS[h.dia_semana]}</span></td>
                               <td>{h.hora_entrada_esperada?.slice(0, 5)}</td>
                               <td>{h.hora_salida_esperada?.slice(0, 5)}</td>
+                              <td>
+                                {h.asignatura ? (
+                                  <small className="badge bg-warning bg-opacity-25 text-dark">{h.asignatura}</small>
+                                ) : (
+                                  <small className="text-muted">-</small>
+                                )}
+                              </td>
                               <td>
                                 <button className="btn btn-sm btn-outline-warning me-1" onClick={() => startEditingHorario(h)}
                                   title="Editar">

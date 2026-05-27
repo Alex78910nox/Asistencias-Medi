@@ -96,9 +96,9 @@ export default function GestionarAdmins() {
       <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <div>
           <h2 className="fw-bold mb-0" style={{ color: '#1a1f71' }}>
-            <i className="bi bi-person-gear me-2"></i>Gestión de Administradores
+            <i className="bi bi-person-gear me-2"></i>Gestión de Usuarios
           </h2>
-          <p className="text-muted mb-0">Crear, editar y administrar cuentas de administrador</p>
+          <p className="text-muted mb-0">Crear, editar y administrar cuentas de usuario del sistema</p>
         </div>
         {user?.is_superuser && (
           <button className="btn text-white" style={{ background: '#1a1f71' }}

@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Navbar() {
-  const { user, logoutUser } = useAuth();
+  const { user, tipoUsuario, logoutUser } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -12,6 +12,8 @@ export default function Navbar() {
     await logoutUser();
     navigate('/');
   };
+
+  const esDoctor = tipoUsuario === 'doctor';
 
   return (
     <nav className="navbar navbar-expand-lg navbar-dark py-2" style={{
@@ -33,11 +35,13 @@ export default function Navbar() {
         </button>
         <div className="collapse navbar-collapse" id="navbarNav">
           <ul className="navbar-nav ms-auto align-items-center">
-            <li className="nav-item">
-              <Link className={`nav-link ${isActive('/')}`} to="/">
-                <i className="bi bi-house-door me-1"></i>Inicio
-              </Link>
-            </li>
+            {user && (
+              <li className="nav-item">
+                <Link className={`nav-link ${isActive('/')}`} to="/">
+                  <i className="bi bi-house-door me-1"></i>Inicio
+                </Link>
+              </li>
+            )}
             {user ? (
               <>
                 <li className="nav-item">
@@ -45,26 +49,40 @@ export default function Navbar() {
                     <i className="bi bi-speedometer2 me-1"></i>Dashboard
                   </Link>
                 </li>
-                <li className="nav-item">
-                  <Link className={`nav-link ${isActive('/doctores')}`} to="/doctores">
-                    <i className="bi bi-person-badge me-1"></i>Doctores
-                  </Link>
+                
+                {/* Opciones solo para Admin */}
+                {!esDoctor && (
+                  <>
+                    <li className="nav-item">
+                      <Link className={`nav-link ${isActive('/doctores')}`} to="/doctores">
+                        <i className="bi bi-person-badge me-1"></i>Doctores
+                      </Link>
+                    </li>
+                    <li className="nav-item">
+                      <Link className={`nav-link ${isActive('/usuarios')}`} to="/usuarios">
+                        <i className="bi bi-person-gear me-1"></i>Usuarios
+                      </Link>
+                    </li>
+                    <li className="nav-item">
+                      <Link className={`nav-link ${isActive('/calendario')}`} to="/calendario">
+                        <i className="bi bi-calendar-event me-1"></i>Calendario
+                      </Link>
+                    </li>
+                    <li className="nav-item">
+                      <Link className={`nav-link ${isActive('/reportes-cambios-horarios')}`} to="/reportes-cambios-horarios">
+                        <i className="bi bi-clock-history me-1"></i>Reportes
+                      </Link>
+                    </li>
+                  </>
+                )}
+
+                {/* Badge del tipo de usuario */}
+                <li className="nav-item ms-3">
+                  <span className={`badge ${esDoctor ? 'bg-info' : 'bg-warning'}`}>
+                    {esDoctor ? 'Doctor' : 'Administrador'}
+                  </span>
                 </li>
-                <li className="nav-item">
-                  <Link className={`nav-link ${isActive('/admins')}`} to="/admins">
-                    <i className="bi bi-person-gear me-1"></i>Admins
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link className={`nav-link ${isActive('/calendario')}`} to="/calendario">
-                    <i className="bi bi-calendar-event me-1"></i>Calendario
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link className={`nav-link ${isActive('/reportes-cambios-horarios')}`} to="/reportes-cambios-horarios">
-                    <i className="bi bi-clock-history me-1"></i>Reportes
-                  </Link>
-                </li>
+
                 <li className="nav-item ms-2">
                   <span className="nav-link d-flex align-items-center gap-2">
                     <small className="opacity-75">{user.username}</small>
@@ -81,7 +99,7 @@ export default function Navbar() {
                 <Link className="btn btn-sm px-3" to="/login" style={{
                   background: '#d4a841', color: '#0f1352', fontWeight: 700, borderRadius: 8
                 }}>
-                  <i className="bi bi-box-arrow-in-right me-1"></i>Admin
+                  <i className="bi bi-box-arrow-in-right me-1"></i>Ingresar
                 </Link>
               </li>
             )}

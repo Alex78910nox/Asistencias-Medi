@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
-  const [username, setUsername] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -15,7 +15,7 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await loginUser(username, password);
+      await loginUser(identifier, password);
       navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.error || 'Error al iniciar sesión');
@@ -33,7 +33,7 @@ export default function Login() {
               style={{ width: 70, height: 70, background: 'rgba(26,31,113,0.1)' }}>
               <i className="bi bi-shield-lock fs-2" style={{ color: '#1a1f71' }}></i>
             </div>
-            <h4 className="fw-bold" style={{ color: '#1a1f71' }}>Acceso Administrador</h4>
+            <h4 className="fw-bold" style={{ color: '#1a1f71' }}>Acceso al Sistema</h4>
             <p className="text-muted">Facultad de Medicina - U.M.S.A.</p>
           </div>
 
@@ -47,10 +47,14 @@ export default function Login() {
             <div className="mb-3">
               <label className="form-label fw-semibold">Usuario</label>
               <div className="input-group">
-                <span className="input-group-text"><i className="bi bi-person"></i></span>
-                <input type="text" className="form-control" value={username}
-                  onChange={(e) => setUsername(e.target.value)} placeholder="Ingrese su usuario" required autoFocus />
+                <span className="input-group-text"><i className="bi bi-card-text"></i></span>
+                <input type="text" className="form-control" value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)} 
+                  placeholder="Número de Carnet" required autoFocus />
               </div>
+              <small className="text-muted d-block mt-1">
+                ingrese su número de Carnet (ej: 18123456)<br />
+              </small>
             </div>
             <div className="mb-4">
               <label className="form-label fw-semibold">Contraseña</label>
